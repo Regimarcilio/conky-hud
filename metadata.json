@@ -1,0 +1,5 @@
+{
+  "name": "Conky HUD",
+  "description": "Web simulation and live Linux telemetry dashboard migrated from Conky HUD v3.3.1 (Dossiê Kraft 1974, Neon, Névoa Nórdica, Paper, Sálvia Noturna, Stealth Dark, Kraft Cluster, and Bottom Blocks).",
+  "requestFramePermissions": []
+}
