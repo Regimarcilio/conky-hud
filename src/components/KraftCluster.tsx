@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import type { BtcData, TelemetryData, WeatherData } from '../types';
 
 interface KraftClusterProps {
@@ -6,6 +6,12 @@ interface KraftClusterProps {
   btc: BtcData;
   weather: WeatherData;
   sweepTrigger: number;
+  netMaxMb: number;
+  clusterWidth?: number;
+  clusterHeight?: number;
+  gaugeRadius?: number;
+  gaugeGap?: number;
+  lcdStripH?: number;
 }
 
 interface GaugeDef {
@@ -19,28 +25,7 @@ interface GaugeDef {
   isNet?: boolean;
 }
 
-const NET_MAX_DOWN = 10; // MB/s (from kraft-cluster.lua)
-const GAUGES: GaugeDef[] = [
-  { key: 'cpu', label: 'CPU', unit: '%', min: 0, max: 100, redline: 85, major: 20 },
-  { key: 'temp', label: 'TEMP', unit: 'C', min: 20, max: 100, redline: 80, major: 20 },
-  { key: 'mem', label: 'MEM', unit: '%', min: 0, max: 100, redline: 90, major: 20 },
-  {
-    key: 'down',
-    label: 'REDE',
-    unit: 'MB/s',
-    min: 0,
-    max: NET_MAX_DOWN,
-    redline: NET_MAX_DOWN * 0.85,
-    major: NET_MAX_DOWN / 5,
-    isNet: true,
-  },
-];
-
-const CFG = {
-  gaugeRadius: 58,
-  gaugeGap: 12,
-  topMargin: 14,
-  lcdStripH: 30,
+const ANGLE_CFG = {
   easeRate: 0.22,
   startupFrames: 30,
   startAngle: Math.PI * 0.75,
@@ -84,7 +69,7 @@ function zoneColorFor(value: number, g: GaugeDef): [number, number, number] {
 
 function valueToAngle(value: number, g: GaugeDef): number {
   const t = clamp((value - g.min) / (g.max - g.min), 0, 1);
-  return CFG.startAngle + CFG.sweep * t;
+  return ANGLE_CFG.startAngle + ANGLE_CFG.sweep * t;
 }
 
 export const KraftCluster: React.FC<KraftClusterProps> = ({
@@ -92,25 +77,62 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
   btc,
   weather,
   sweepTrigger,
+  netMaxMb,
+  clusterWidth = 320,
+  clusterHeight = 560,
+  gaugeRadius = 58,
+  gaugeGap = 12,
+  lcdStripH = 30,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const targetRef = useRef({ cpu: 0, temp: 35, mem: 0, down: 0 });
   const displayRef = useRef({ cpu: 0, temp: 35, mem: 0, down: 0 });
   const updatesRef = useRef(0);
   const metaRef = useRef({ tempC: weather.tempC, btc: btc.formatted });
+  const dimsRef = useRef({ clusterWidth, clusterHeight, gaugeRadius, gaugeGap, lcdStripH });
+
+  useEffect(() => {
+    dimsRef.current = { clusterWidth, clusterHeight, gaugeRadius, gaugeGap, lcdStripH };
+  }, [clusterWidth, clusterHeight, gaugeRadius, gaugeGap, lcdStripH]);
+
+  const gauges: GaugeDef[] = useMemo(
+    () => [
+      { key: 'cpu', label: 'CPU', unit: '%', min: 0, max: 100, redline: 85, major: 20 },
+      { key: 'temp', label: 'TEMP', unit: 'C', min: 20, max: 100, redline: 80, major: 20 },
+      { key: 'mem', label: 'MEM', unit: '%', min: 0, max: 100, redline: 90, major: 20 },
+      {
+        key: 'down',
+        label: netMaxMb < 1 ? 'REDE KB' : 'REDE MB',
+        unit: netMaxMb < 1 ? 'KB' : 'MB',
+        min: 0,
+        max: netMaxMb < 1 ? Math.round(netMaxMb * 1024) : netMaxMb,
+        redline: (netMaxMb < 1 ? Math.round(netMaxMb * 1024) : netMaxMb) * 0.85,
+        major: (netMaxMb < 1 ? Math.round(netMaxMb * 1024) : netMaxMb) / 5,
+        isNet: true,
+      },
+    ],
+    [netMaxMb],
+  );
+
+  const gaugesRef = useRef(gauges);
+  useEffect(() => {
+    gaugesRef.current = gauges;
+  }, [gauges]);
 
   useEffect(() => {
     const avgTemp =
       telemetry.cores.length > 0
         ? telemetry.cores.reduce((sum, c) => sum + c.tempC, 0) / telemetry.cores.length
         : 35;
+    const netVal = netMaxMb < 1 ? telemetry.net.downKbps : telemetry.net.downKbps / 1024;
+    const netCap = netMaxMb < 1 ? netMaxMb * 1024 : netMaxMb;
     targetRef.current = {
       cpu: clamp(telemetry.cpuTotal, 0, 100),
       temp: clamp(avgTemp, 20, 100),
       mem: clamp(telemetry.memPercent, 0, 100),
-      down: clamp(telemetry.net.downKbps / 1024, 0, NET_MAX_DOWN),
+      down: clamp(netVal, 0, netCap),
     };
-  }, [telemetry]);
+  }, [telemetry, netMaxMb]);
 
   useEffect(() => {
     metaRef.current = { tempC: weather.tempC, btc: btc.formatted };
@@ -126,18 +148,16 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const width = 320;
-    const height = 560;
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    canvas.style.width = `${width}px`;
-    canvas.style.height = `${height}px`;
+    canvas.width = clusterWidth * dpr;
+    canvas.height = clusterHeight * dpr;
+    canvas.style.width = `${clusterWidth}px`;
+    canvas.style.height = `${clusterHeight}px`;
 
     const drawGauge = (cx: number, cy: number, r: number, g: GaugeDef, value: number) => {
       const inner = r * 0.9;
+      const scale = r / 58;
 
-      // Bezel
       const bezelGrad = ctx.createRadialGradient(
         cx - r * 0.3,
         cy - r * 0.3,
@@ -158,7 +178,6 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       ctx.fill('evenodd');
       ctx.restore();
 
-      // Face
       const faceGrad = ctx.createRadialGradient(cx, cy, inner * 0.1, cx, cy, inner);
       faceGrad.addColorStop(0, '#241A0E');
       faceGrad.addColorStop(1, '#1C150C');
@@ -167,48 +186,54 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       ctx.fillStyle = faceGrad;
       ctx.fill();
 
-      // Backlight arc
       const zc = zoneColorFor(value, g);
       const ringR = r * 0.86;
       ctx.beginPath();
-      ctx.arc(cx, cy, ringR, CFG.startAngle, valueToAngle(value, g));
+      ctx.arc(cx, cy, ringR, ANGLE_CFG.startAngle, valueToAngle(value, g));
       ctx.strokeStyle = rgbStr(zc, 0.85);
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = Math.max(1.8, 2.4 * scale);
       ctx.stroke();
 
-      // Ticks + numbers
       const numMajor = Math.round((g.max - g.min) / g.major);
+      const totalMinor = numMajor * 4;
+      for (let m = 0; m <= totalMinor; m += 1) {
+        if (m % 4 === 0) continue;
+        const v = g.min + (m / totalMinor) * (g.max - g.min);
+        const ang = valueToAngle(v, g);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r * 0.89, cy + Math.sin(ang) * r * 0.89);
+        ctx.lineTo(cx + Math.cos(ang) * r * 0.82, cy + Math.sin(ang) * r * 0.82);
+        ctx.strokeStyle = 'rgba(140, 123, 93, 0.65)';
+        ctx.lineWidth = Math.max(0.8, 1 * scale);
+        ctx.stroke();
+      }
+
       for (let i = 0; i <= numMajor; i += 1) {
         const v = g.min + i * g.major;
         const ang = valueToAngle(v, g);
-        const x1 = cx + Math.cos(ang) * r * 0.9;
-        const y1 = cy + Math.sin(ang) * r * 0.9;
-        const x2 = cx + Math.cos(ang) * r * 0.74;
-        const y2 = cy + Math.sin(ang) * r * 0.74;
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
+        ctx.moveTo(cx + Math.cos(ang) * r * 0.9, cy + Math.sin(ang) * r * 0.9);
+        ctx.lineTo(cx + Math.cos(ang) * r * 0.74, cy + Math.sin(ang) * r * 0.74);
         ctx.strokeStyle = 'rgba(232, 220, 195, 0.95)';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = Math.max(1.5, 2 * scale);
         ctx.stroke();
 
         const lx = cx + Math.cos(ang) * r * 0.59;
         const ly = cy + Math.sin(ang) * r * 0.59;
-        ctx.font = '700 9px "JetBrains Mono", monospace';
+        ctx.font = `700 ${Math.max(7, Math.round(8.5 * scale))}px "JetBrains Mono", monospace`;
         ctx.fillStyle = 'rgba(232, 220, 195, 0.9)';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(Math.round(v)), lx, ly);
+        const tickLabel = Number.isInteger(v) ? String(v) : v.toFixed(1);
+        ctx.fillText(tickLabel, lx, ly);
       }
 
-      // Label
-      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.font = `700 ${Math.max(8, Math.round(9.5 * scale))}px "JetBrains Mono", monospace`;
       ctx.fillStyle = '#E8DCC3';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(g.label, cx, cy - r * 0.22);
 
-      // Inner LCD
       const lw = r * 1.3;
       const lh = r * 0.3;
       const lx = cx - lw / 2;
@@ -221,13 +246,17 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
 
       let txt: string;
       if (g.isNet) {
-        txt = value < 1 ? `${Math.round(value * 1024)}KB` : `${value.toFixed(1)}MB`;
+        if (g.unit === 'KB') {
+          txt = `${Math.round(value)}KB`;
+        } else {
+          txt = value < 1 ? `${Math.round(value * 1024)}KB` : `${value.toFixed(1)}MB`;
+        }
       } else if (g.key === 'temp') {
         txt = `${Math.round(value)}C`;
       } else {
         txt = `${Math.round(value)}${g.unit}`;
       }
-      ctx.font = `700 ${Math.round(lh * 0.58)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.max(9, Math.round(lh * 0.58))}px "JetBrains Mono", monospace`;
       ctx.fillStyle = rgbStr(
         [zc[0] * 0.6 + 0.4, zc[1] * 0.6 + 0.4, zc[2] * 0.6 + 0.4],
         0.95,
@@ -236,11 +265,10 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       ctx.textBaseline = 'middle';
       ctx.fillText(txt, cx, ly + lh / 2 + 1);
 
-      // Needle
       const angle = valueToAngle(value, g);
       const len = r * 0.7;
       const tail = r * 0.16;
-      const hw = 3;
+      const hw = Math.max(2.2, 3 * scale);
       const tipX = cx + Math.cos(angle) * len;
       const tipY = cy + Math.sin(angle) * len;
       const perp = angle + Math.PI / 2;
@@ -260,7 +288,6 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       ctx.fillStyle = needleGrad;
       ctx.fill();
 
-      // Hub
       const hubGrad = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, r * 0.11);
       hubGrad.addColorStop(0, '#D9A441');
       hubGrad.addColorStop(1, '#59401E');
@@ -281,7 +308,7 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       const tmp = metaRef.current.tempC !== '--' ? `${metaRef.current.tempC}C` : '--C';
       const btcStr = metaRef.current.btc || '$---';
       const txt = `${nowStr}  ${tmp}  ${btcStr}`;
-      ctx.font = `700 ${Math.round(h * 0.42)}px "JetBrains Mono", monospace`;
+      ctx.font = `700 ${Math.max(10, Math.round(h * 0.42))}px "JetBrains Mono", monospace`;
       ctx.fillStyle = 'rgba(217, 154, 43, 0.92)';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -289,22 +316,25 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
     };
 
     const tick = () => {
+      const { clusterWidth: cw, clusterHeight: ch, gaugeRadius: r, gaugeGap: gap, lcdStripH: stripH } =
+        dimsRef.current;
+      const currentGauges = gaugesRef.current;
       updatesRef.current += 1;
-      if (updatesRef.current < CFG.startupFrames) {
-        const half = CFG.startupFrames / 2;
+      if (updatesRef.current < ANGLE_CFG.startupFrames) {
+        const half = ANGLE_CFG.startupFrames / 2;
         const t =
           updatesRef.current < half
             ? updatesRef.current / half
             : 1 - (updatesRef.current - half) / half;
-        for (const g of GAUGES) {
+        for (const g of currentGauges) {
           displayRef.current[g.key] = g.min + (g.max - g.min) * clamp(t, 0, 1);
         }
       } else {
-        for (const g of GAUGES) {
+        for (const g of currentGauges) {
           displayRef.current[g.key] = lerp(
             displayRef.current[g.key],
             targetRef.current[g.key],
-            CFG.easeRate,
+            ANGLE_CFG.easeRate,
           );
         }
       }
@@ -312,29 +342,29 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.fillStyle = '#1C150C';
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, cw, ch);
 
-      const r = CFG.gaugeRadius;
-      const cx = 160;
-      let cy = CFG.topMargin + r;
-      for (const g of GAUGES) {
+      const cx = cw / 2;
+      const topMargin = Math.max(10, Math.round(r * 0.22));
+      let cy = topMargin + r;
+      for (const g of currentGauges) {
         drawGauge(cx, cy, r, g, displayRef.current[g.key]);
-        cy += 2 * r + CFG.gaugeGap;
+        cy += 2 * r + gap;
       }
-      drawStrip(14, cy + 2, 292, CFG.lcdStripH);
+      drawStrip(14, cy + 2 - gap + 6, cw - 28, stripH);
       ctx.restore();
     };
 
     tick();
     const interval = window.setInterval(tick, 100);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [clusterWidth, clusterHeight, gaugeRadius, gaugeGap, lcdStripH]);
 
   return (
     <div
-      className="rounded-lg overflow-hidden shadow-2xl"
+      className="rounded-lg overflow-hidden shadow-2xl max-w-full"
       style={{
-        width: '320px',
+        width: `${clusterWidth}px`,
         backgroundColor: '#1C150C',
         border: '1px solid #3A2E1F',
       }}

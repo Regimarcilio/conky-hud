@@ -379,32 +379,37 @@ async function collectTelemetry(): Promise<TelemetryData> {
 // ===== BTC Cache (mirrors scripts/btc.sh) =====
 let btcCache: BtcData = {
   priceUsd: null,
+  change24h: null,
   formatted: '$---',
   updatedAt: 0,
   source: 'fallback',
 };
 const BTC_CACHE_MS = 60_000;
 
-async function fetchBtcPrice(): Promise<BtcData> {
+async function fetchBtcPrice(force = false): Promise<BtcData> {
   const now = Date.now();
-  if (btcCache.priceUsd !== null && now - btcCache.updatedAt < BTC_CACHE_MS) {
+  if (!force && btcCache.priceUsd !== null && now - btcCache.updatedAt < BTC_CACHE_MS) {
     return { ...btcCache, source: 'cache' };
   }
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     const resp = await fetch(
-      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd',
+      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true',
       { signal: controller.signal, headers: { Accept: 'application/json' } },
     );
     clearTimeout(timer);
     if (resp.ok) {
-      const data = (await resp.json()) as { bitcoin?: { usd?: number } };
+      const data = (await resp.json()) as {
+        bitcoin?: { usd?: number; usd_24h_change?: number };
+      };
       const usd = data?.bitcoin?.usd;
+      const change = data?.bitcoin?.usd_24h_change;
       if (typeof usd === 'number' && Number.isFinite(usd)) {
         const rounded = Math.round(usd);
         btcCache = {
           priceUsd: rounded,
+          change24h: typeof change === 'number' && Number.isFinite(change) ? Number(change.toFixed(2)) : null,
           formatted: `$${rounded.toLocaleString('en-US')}`,
           updatedAt: now,
           source: 'coingecko',
@@ -478,6 +483,32 @@ function weatherDescForCode(code: string, fallbackDesc?: string): string {
 
 const weatherCache = new Map<string, WeatherData>();
 const WEATHER_CACHE_MS = 30 * 60_000;
+let geoCache: { city: string; updatedAt: number } | null = null;
+const GEO_CACHE_MS = 7 * 24 * 60 * 60_000;
+
+async function detectCityFromIp(): Promise<string> {
+  if (geoCache && Date.now() - geoCache.updatedAt < GEO_CACHE_MS) {
+    return geoCache.city;
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const resp = await fetch('http://ip-api.com/json/?fields=status,city', {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const json = (await resp.json()) as { status?: string; city?: string };
+      if (json.status === 'success' && json.city) {
+        geoCache = { city: json.city, updatedAt: Date.now() };
+        return json.city;
+      }
+    }
+  } catch {
+    // ignore geo failure
+  }
+  return 'Joinville';
+}
 
 function formatPtDayShort(offsetDays: number): string {
   const d = new Date();
@@ -485,11 +516,11 @@ function formatPtDayShort(offsetDays: number): string {
   return d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
 }
 
-async function fetchWeather(cityInput?: string): Promise<WeatherData> {
+async function fetchWeather(cityInput?: string, force = false): Promise<WeatherData> {
   const city = (cityInput || 'Joinville').trim() || 'Joinville';
   const cacheKey = city.toLowerCase();
   const cached = weatherCache.get(cacheKey);
-  if (cached && Date.now() - cached.updatedAt < WEATHER_CACHE_MS && cached.status === 'ok') {
+  if (!force && cached && Date.now() - cached.updatedAt < WEATHER_CACHE_MS && cached.status === 'ok') {
     return cached;
   }
 
@@ -581,14 +612,56 @@ async function startServer() {
     res.json(data);
   });
 
-  app.get('/api/btc', async (_req: Request, res: Response) => {
-    const data = await fetchBtcPrice();
+  app.get('/api/stream', (req: Request, res: Response) => {
+    const rawInterval = Number(req.query.interval);
+    const intervalMs = Number.isFinite(rawInterval)
+      ? Math.min(5000, Math.max(400, rawInterval))
+      : 1000;
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    let closed = false;
+    const sendTick = async () => {
+      if (closed) return;
+      try {
+        const data = await collectTelemetry();
+        if (!closed) {
+          res.write(`data: ${JSON.stringify(data)}\n\n`);
+        }
+      } catch {
+        // ignore transient error
+      }
+    };
+
+    void sendTick();
+    const timer = setInterval(() => {
+      void sendTick();
+    }, intervalMs);
+
+    req.on('close', () => {
+      closed = true;
+      clearInterval(timer);
+    });
+  });
+
+  app.get('/api/btc', async (req: Request, res: Response) => {
+    const force = req.query.force === '1';
+    const data = await fetchBtcPrice(force);
     res.json(data);
+  });
+
+  app.get('/api/geo', async (_req: Request, res: Response) => {
+    const city = await detectCityFromIp();
+    res.json({ city });
   });
 
   app.get('/api/weather', async (req: Request, res: Response) => {
     const city = typeof req.query.city === 'string' ? req.query.city : undefined;
-    const data = await fetchWeather(city);
+    const force = req.query.force === '1';
+    const data = await fetchWeather(city, force);
     res.json(data);
   });
 

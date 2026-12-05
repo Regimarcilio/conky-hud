@@ -11,6 +11,10 @@ interface SidebarHudProps {
   downHistory: number[];
   upHistory: number[];
   now: Date;
+  hudWidth?: number;
+  fontScale?: number;
+  onSelect?: () => void;
+  selected?: boolean;
 }
 
 export const SidebarHud: React.FC<SidebarHudProps> = ({
@@ -21,6 +25,10 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
   downHistory,
   upHistory,
   now,
+  hudWidth = 330,
+  fontScale = 1,
+  onSelect,
+  selected = false,
 }) => {
   const t = CONKY_THEMES[themeId];
   const isKraft = themeId === 'kraft';
@@ -88,13 +96,29 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
     </div>
   );
 
+  const btcChangeColor =
+    btc.change24h === null
+      ? t.color4
+      : btc.change24h >= 0
+        ? t.color2
+        : t.color6;
+
   return (
     <aside
-      className="w-[330px] max-w-full rounded-xl px-4 py-3.5 text-[11.5px] leading-[1.48] shadow-2xl select-none transition-colors duration-200"
+      onClick={onSelect}
+      className={`max-w-full rounded-xl px-4 py-3.5 leading-[1.48] shadow-2xl select-none transition-all duration-200 ${
+        onSelect ? 'cursor-pointer hover:-translate-y-0.5' : ''
+      }`}
       style={{
+        width: `${hudWidth}px`,
+        fontSize: `${(11.5 * fontScale).toFixed(2)}px`,
         backgroundColor: t.panelBg,
         color: t.defaultColor,
-        border: isKraft ? `3px double ${t.panelBorder}` : `1px solid ${t.panelBorder}`,
+        border: selected
+          ? `2px solid ${t.color1}`
+          : isKraft
+            ? `3px double ${t.panelBorder}`
+            : `1px solid ${t.panelBorder}`,
         fontFamily: t.fontFamily,
       }}
     >
@@ -154,8 +178,8 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
         <span style={{ color: t.color4 }}>{telemetry.cpuFreqGhz}GHz</span>
       </div>
       {progressBar(telemetry.cpuTotal, t.color0)}
-      <div className="space-y-1 mt-1">
-        {telemetry.cores.slice(0, 2).map((core) => (
+      <div className="space-y-0.5 mt-1">
+        {telemetry.cores.slice(0, 8).map((core) => (
           <div key={core.id} className="flex items-center gap-2">
             <span className="w-6" style={{ color: t.color4 }}>
               {core.id}
@@ -235,6 +259,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
           </div>
           <div className="flex gap-2 my-1.5">
             <Sparkline
+              label="Download"
               values={downHistory}
               stroke={t.color0}
               bg={t.graphBg}
@@ -243,6 +268,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
               height={20}
             />
             <Sparkline
+              label="Upload"
               values={upHistory}
               stroke={t.color1}
               bg={t.graphBg}
@@ -281,8 +307,8 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
             HOJE máx {weather.maxC}° · mín {weather.minC}° · vento {weather.windKmph} km/h
           </div>
           <div className="flex justify-between text-[11px] mt-0.5">
-            {weather.forecast.map((f) => (
-              <span key={f.dayLabel}>
+            {weather.forecast.map((f, idx) => (
+              <span key={`${f.dayLabel}-${idx}`}>
                 <span style={{ color: t.color4 }}>{f.dayLabel}</span> {f.icon} {f.maxC}°/{f.minC}°
               </span>
             ))}
@@ -329,14 +355,21 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
         <div className="text-[11px] font-bold tracking-wider" style={{ color: t.color1 }}>
           {t.sections.btc}
         </div>
-        <div
-          className="text-[22px] font-extrabold my-0.5"
-          style={{
-            color: t.color2,
-            textShadow: isKraft ? '0 0 8px rgba(217, 154, 43, 0.35)' : undefined,
-          }}
-        >
-          {btc.formatted}
+        <div className="flex items-baseline justify-center gap-2 my-0.5">
+          <span
+            className="text-[22px] font-extrabold"
+            style={{
+              color: t.color2,
+              textShadow: isKraft ? '0 0 8px rgba(217, 154, 43, 0.35)' : undefined,
+            }}
+          >
+            {btc.formatted}
+          </span>
+          {btc.change24h !== null && (
+            <span className="text-[11px] font-bold" style={{ color: btcChangeColor }}>
+              {btc.change24h >= 0 ? '▲' : '▼'} {Math.abs(btc.change24h).toFixed(1)}%
+            </span>
+          )}
         </div>
         <div className="text-[10.5px]" style={{ color: t.color4 }}>
           {isKraft

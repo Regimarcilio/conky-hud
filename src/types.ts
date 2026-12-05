@@ -1,6 +1,6 @@
 export type ThemeId = 'kraft' | 'neon' | 'nord' | 'paper' | 'sage' | 'stealth';
 
-export type HudMode = 'sidebar' | 'cluster' | 'blocks';
+export type HudMode = 'sidebar' | 'cluster' | 'blocks' | 'compare';
 
 export type WallpaperTone = 'dark' | 'light' | 'kraft';
 
@@ -59,6 +59,7 @@ export interface TelemetryData {
 
 export interface BtcData {
   priceUsd: number | null;
+  change24h: number | null;
   formatted: string;
   updatedAt: number;
   source: 'coingecko' | 'cache' | 'fallback';

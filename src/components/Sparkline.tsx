@@ -4,6 +4,7 @@ interface SparklineProps {
   values: number[];
   stroke: string;
   bg: string;
+  label?: string;
   borderColor?: string;
   dashed?: boolean;
   height?: number;
@@ -13,6 +14,7 @@ export const Sparkline: React.FC<SparklineProps> = ({
   values,
   stroke,
   bg,
+  label,
   borderColor,
   dashed = false,
   height = 24,
@@ -20,7 +22,9 @@ export const Sparkline: React.FC<SparklineProps> = ({
   const w = 140;
   const h = height;
   const samples = values.length > 1 ? values : [0, 0];
-  const maxVal = Math.max(10, ...samples);
+  const peak = Math.max(...samples);
+  const current = samples[samples.length - 1] ?? 0;
+  const maxVal = Math.max(10, peak);
 
   const pts = samples.map((v, idx) => {
     const x = (idx / Math.max(1, samples.length - 1)) * w;
@@ -45,6 +49,19 @@ export const Sparkline: React.FC<SparklineProps> = ({
         borderRadius: dashed ? '2px' : '4px',
       }}
     >
+      <title>
+        {label ? `${label} — ` : ''}Atual: {current.toFixed(1)} kB/s · Pico: {peak.toFixed(1)} kB/s
+      </title>
+      <line
+        x1="0"
+        y1={h / 2}
+        x2={w}
+        y2={h / 2}
+        stroke={stroke}
+        strokeOpacity="0.12"
+        strokeWidth="1"
+        strokeDasharray="2 3"
+      />
       <polygon points={areaPts} fill={stroke} fillOpacity="0.16" />
       <polyline
         points={pts.join(' ')}

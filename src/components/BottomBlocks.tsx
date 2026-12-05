@@ -9,6 +9,9 @@ interface BottomBlocksProps {
   downHistory: number[];
   upHistory: number[];
   now: Date;
+  screenW: number;
+  screenH: number;
+  fontScale?: number;
 }
 
 const MiniGauge: React.FC<{ percent: number; color: string }> = ({ percent, color }) => {
@@ -43,6 +46,9 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
   downHistory,
   upHistory,
   now,
+  screenW,
+  screenH,
+  fontScale = 1,
 }) => {
   const wallClock = now.toLocaleTimeString('pt-BR', {
     hour: '2-digit',
@@ -51,21 +57,23 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
   });
 
   const blockClass =
-    'bg-[#1C150C] border border-[#3A2E1F] rounded-lg px-3.5 py-2.5 text-[11.5px] leading-[1.5] text-[#E8DCC3] shadow-2xl';
+    'bg-[#1C150C] border border-[#3A2E1F] rounded-lg px-3.5 py-2.5 leading-[1.5] text-[#E8DCC3] shadow-2xl';
 
   return (
     <div
-      className="w-full max-w-[1360px] rounded-xl border border-[#333] relative overflow-hidden flex flex-col justify-between p-4 min-h-[420px]"
+      className="w-full rounded-xl border border-[#333] relative overflow-hidden flex flex-col justify-between p-4"
       style={{
+        minHeight: `${Math.min(680, Math.max(380, Math.round(screenH * 0.56)))}px`,
+        fontSize: `${(11.5 * fontScale).toFixed(2)}px`,
         background: 'linear-gradient(160deg, #23272e 0%, #191c22 45%, #2b2620 100%)',
         fontFamily: "'Courier Prime', 'Courier New', monospace",
       }}
     >
       <div className="text-center text-white/30 text-xs tracking-widest mt-2">
-        — área livre para janelas e trabalho (1360×768 dock inferior) —
+        — área livre para janelas e trabalho ({screenW}×{screenH} · dock inferior adaptativo) —
       </div>
 
-      <div className="text-center text-white/35 text-[72px] sm:text-[84px] font-extralight tracking-[6px] my-8 select-none">
+      <div className="text-center text-white/35 text-[64px] sm:text-[84px] font-extralight tracking-[6px] my-6 select-none">
         {wallClock}
       </div>
 
@@ -100,10 +108,13 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
               style={{ width: `${telemetry.cpuTotal}%` }}
             />
           </div>
-          <div className="flex justify-between text-[11px]">
-            {telemetry.cores.slice(0, 2).map((c) => (
-              <span key={c.id}>
-                <span className="text-[#8C7B5D]">{c.id}</span> {c.usage}% {c.tempC}°C
+          <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
+            {telemetry.cores.slice(0, 8).map((c) => (
+              <span key={c.id} className="flex justify-between">
+                <span className="text-[#8C7B5D]">{c.id}</span>
+                <span>
+                  {c.usage}% · {c.tempC}°C
+                </span>
               </span>
             ))}
           </div>
@@ -166,6 +177,7 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
               </div>
               <div className="flex gap-2 my-1.5">
                 <Sparkline
+                  label="Download"
                   values={downHistory}
                   stroke="#D99A2B"
                   bg="#241C10"
@@ -174,6 +186,7 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
                   height={26}
                 />
                 <Sparkline
+                  label="Upload"
                   values={upHistory}
                   stroke="#A66A2C"
                   bg="#241C10"
@@ -208,12 +221,24 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
               </span>{' '}
               <span className="text-[11px]">{weather.desc}</span>
             </span>
-            <span className="text-[16px] font-bold text-[#A66A2C]">{btc.formatted}</span>
+            <span className="text-right">
+              <span className="text-[16px] font-bold text-[#A66A2C]">{btc.formatted}</span>
+              {btc.change24h !== null && (
+                <span
+                  className={`ml-1 text-[10px] font-bold ${
+                    btc.change24h >= 0 ? 'text-[#D99A2B]' : 'text-[#C75B39]'
+                  }`}
+                >
+                  {btc.change24h >= 0 ? '▲' : '▼'}
+                  {Math.abs(btc.change24h).toFixed(1)}%
+                </span>
+              )}
+            </span>
           </div>
           <div className="text-[11px] text-[#8C7B5D] mt-1">
             HOJE máx {weather.maxC}° · mín {weather.minC}° ·{' '}
             {weather.forecast.map((f, i) => (
-              <span key={f.dayLabel}>
+              <span key={`${f.dayLabel}-${i}`}>
                 {i > 0 ? ' · ' : ''}
                 {f.icon} {f.maxC}°/{f.minC}°
               </span>
