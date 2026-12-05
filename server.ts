@@ -607,6 +607,10 @@ async function startServer() {
   const app = express();
   app.use(express.json());
 
+  app.get('/health', (_req: Request, res: Response) => {
+    res.status(200).json({ ok: true });
+  });
+
   app.get('/api/telemetry', async (_req: Request, res: Response) => {
     const data = await collectTelemetry();
     res.json(data);
@@ -666,12 +670,21 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const viteReady = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: { middlewareMode: true, hmr: false },
+        appType: 'spa',
+      }),
+    );
+
+    app.use(async (req, res, next) => {
+      try {
+        const vite = await viteReady;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
     });
-    app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));

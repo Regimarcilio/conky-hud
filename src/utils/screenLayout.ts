@@ -11,6 +11,7 @@ export interface ScreenLayout {
   profile: ScreenProfile;
   hudWidth: number;
   fontScale: number;
+  compact: boolean;
   clusterWidth: number;
   clusterHeight: number;
   gaugeRadius: number;
@@ -67,13 +68,13 @@ export function computeScreenLayout(
     fontScale = 0.98;
   }
 
-  // Adaptive Kraft Cluster gauge radius so all 4 gauges + strip fit comfortably in viewportH
-  const availableH = Math.max(400, viewportH - 155);
-  const rawRadius = Math.floor((availableH - 70) / 8.8);
-  const gaugeRadius = Math.min(72, Math.max(42, rawRadius));
+  // Adaptive Kraft Cluster gauge radius so all 4 gauges + taller time/date/BTC LCD strip fit comfortably in viewportH
+  const availableH = Math.max(400, viewportH - 160);
+  const rawRadius = Math.floor((availableH - 100) / 9.05);
+  const gaugeRadius = Math.min(72, Math.max(38, rawRadius));
   const gaugeGap = Math.max(8, Math.round(gaugeRadius * 0.2));
   const topMargin = Math.max(10, Math.round(gaugeRadius * 0.22));
-  const lcdStripH = Math.max(24, Math.round(gaugeRadius * 0.5));
+  const lcdStripH = Math.max(54, Math.round(gaugeRadius * 1.02));
   const clusterWidth = Math.max(248, Math.round(gaugeRadius * 5.52));
   const clusterHeight = topMargin + 4 * (2 * gaugeRadius) + 3 * gaugeGap + lcdStripH + 16;
 
@@ -98,6 +99,8 @@ export function computeScreenLayout(
     margin + (blockWidth + blockGap) * 3,
   ];
 
+  const compact = viewportH < 920;
+
   return {
     screenW,
     screenH,
@@ -107,6 +110,7 @@ export function computeScreenLayout(
     profile,
     hudWidth,
     fontScale,
+    compact,
     clusterWidth,
     clusterHeight,
     gaugeRadius,

@@ -298,21 +298,27 @@ export const KraftCluster: React.FC<KraftClusterProps> = ({
     };
 
     const drawStrip = (x: number, y: number, w: number, h: number) => {
-      ctx.fillStyle = 'rgba(20, 15, 8, 0.55)';
+      ctx.fillStyle = 'rgba(20, 15, 8, 0.72)';
       ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = 'rgba(140, 123, 93, 0.8)';
+      ctx.strokeStyle = 'rgba(140, 123, 93, 0.85)';
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, w, h);
 
-      const nowStr = new Date().toLocaleTimeString('pt-BR', { hour12: false });
-      const tmp = metaRef.current.tempC !== '--' ? `${metaRef.current.tempC}C` : '--C';
+      const now = new Date();
+      const nowStr = now.toLocaleTimeString('pt-BR', { hour12: false });
+      const dateStr = now.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+      const tmp = metaRef.current.tempC !== '--' ? `${metaRef.current.tempC}°C` : '--°C';
       const btcStr = metaRef.current.btc || '$---';
-      const txt = `${nowStr}  ${tmp}  ${btcStr}`;
-      ctx.font = `700 ${Math.max(10, Math.round(h * 0.42))}px "JetBrains Mono", monospace`;
-      ctx.fillStyle = 'rgba(217, 154, 43, 0.92)';
+
+      ctx.font = `700 ${Math.max(13, Math.round(h * 0.30))}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#E8DCC3';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(txt, x + w / 2, y + h / 2 + 1);
+      ctx.fillText(`${nowStr} · ${dateStr} · ${tmp}`, x + w / 2, y + h * 0.28);
+
+      ctx.font = `800 ${Math.max(16, Math.round(h * 0.40))}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#D99A2B';
+      ctx.fillText(`BTC ${btcStr}`, x + w / 2, y + h * 0.72);
     };
 
     const tick = () => {

@@ -13,6 +13,7 @@ interface SidebarHudProps {
   now: Date;
   hudWidth?: number;
   fontScale?: number;
+  compact?: boolean;
   onSelect?: () => void;
   selected?: boolean;
 }
@@ -27,6 +28,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
   now,
   hudWidth = 330,
   fontScale = 1,
+  compact = false,
   onSelect,
   selected = false,
 }) => {
@@ -50,7 +52,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
 
   const divider = (
     <div
-      className="my-2 border-t"
+      className={`${compact ? 'my-1' : 'my-2'} border-t`}
       style={{
         borderColor: t.hrColor,
         borderStyle: isKraft ? 'dashed' : 'dotted',
@@ -59,7 +61,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
   );
 
   const sectionHeader = (title: string) => (
-    <div className="flex items-center gap-2 mt-2 mb-1">
+    <div className={`flex items-center gap-2 ${compact ? 'mt-1.5 mb-0.5' : 'mt-2 mb-1'}`}>
       <span
         className="text-[11px] font-bold tracking-wider whitespace-nowrap"
         style={{ color: t.color1 }}
@@ -106,12 +108,14 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
   return (
     <aside
       onClick={onSelect}
-      className={`max-w-full rounded-xl px-4 py-3.5 leading-[1.48] shadow-2xl select-none transition-all duration-200 ${
+      className={`max-w-full rounded-xl px-4 ${
+        compact ? 'py-2.5 leading-[1.35]' : 'py-3.5 leading-[1.48]'
+      } shadow-2xl select-none transition-all duration-200 ${
         onSelect ? 'cursor-pointer hover:-translate-y-0.5' : ''
       }`}
       style={{
         width: `${hudWidth}px`,
-        fontSize: `${(11.5 * fontScale).toFixed(2)}px`,
+        fontSize: `${((compact ? 11 : 11.5) * fontScale).toFixed(2)}px`,
         backgroundColor: t.panelBg,
         color: t.defaultColor,
         border: selected
@@ -122,34 +126,32 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
         fontFamily: t.fontFamily,
       }}
     >
-      {/* Clock Header */}
-      {isKraft ? (
-        <div className="flex items-baseline justify-end gap-2.5">
-          <span
-            className="text-[24px] font-bold tracking-wide"
-            style={{ color: t.color1, textShadow: t.clockShadow }}
-          >
-            {timeStr}
-          </span>
-          <span className="text-[11px]" style={{ color: t.color3 }}>
-            {dateStr}
-          </span>
+      {/* Clock & Date Header Card */}
+      <div
+        className={`rounded-lg px-3.5 ${compact ? 'py-2 mb-1' : 'py-2.5 mb-1.5'} border text-right`}
+        style={{
+          backgroundColor: t.graphBg,
+          borderColor: t.hrColor,
+        }}
+      >
+        <div
+          className={`${compact ? 'text-[38px]' : 'text-[42px]'} font-black leading-none tracking-tight`}
+          style={{
+            color: t.color1,
+            textShadow: isKraft ? t.clockShadow : undefined,
+          }}
+        >
+          {isStealth ? '◷ ' : ''}
+          {timeStr}
         </div>
-      ) : (
-        <div className="text-right">
-          <div
-            className="text-[28px] font-extrabold leading-tight tracking-wide"
-            style={{ color: t.color1 }}
-          >
-            {isStealth ? '◷ ' : ''}
-            {timeStr}
-          </div>
-          <div className="text-[11px]" style={{ color: t.color3 }}>
-            {isSage ? '☾ ' : ''}
-            {dateStr}
-          </div>
+        <div
+          className={`${compact ? 'text-[15px]' : 'text-[16px]'} font-bold mt-1.5 tracking-wide`}
+          style={{ color: t.color3 }}
+        >
+          {isSage ? '☾ ' : ''}
+          {dateStr}
         </div>
-      )}
+      </div>
 
       {divider}
 
@@ -178,18 +180,24 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
         <span style={{ color: t.color4 }}>{telemetry.cpuFreqGhz}GHz</span>
       </div>
       {progressBar(telemetry.cpuTotal, t.color0)}
-      <div className="space-y-0.5 mt-1">
+      <div
+        className={
+          telemetry.cores.length > 2
+            ? 'grid grid-cols-2 gap-x-2.5 gap-y-0.5 mt-1'
+            : 'space-y-0.5 mt-1'
+        }
+      >
         {telemetry.cores.slice(0, 8).map((core) => (
-          <div key={core.id} className="flex items-center gap-2">
-            <span className="w-6" style={{ color: t.color4 }}>
+          <div key={core.id} className="flex items-center gap-1.5">
+            <span className="w-5 shrink-0" style={{ color: t.color4 }}>
               {core.id}
             </span>
-            <span className="w-8 text-right">{core.usage}%</span>
-            <div className="flex-1">
-              {progressBar(core.usage, t.color0, 5)}
+            <span className="w-7 text-right shrink-0">{core.usage}%</span>
+            <div className="flex-1 min-w-[26px]">
+              {progressBar(core.usage, t.color0, 4)}
             </div>
-            <span className="w-11 text-right" style={{ color: t.defaultColor }}>
-              {core.tempC}°C
+            <span className="w-8 text-right shrink-0" style={{ color: t.defaultColor }}>
+              {core.tempC}°
             </span>
           </div>
         ))}
@@ -257,7 +265,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
               <span style={{ color: t.color4 }}>▲ Up:</span> {telemetry.net.upKbps.toFixed(1)} kB/s
             </span>
           </div>
-          <div className="flex gap-2 my-1.5">
+          <div className={`flex gap-2 ${compact ? 'my-1' : 'my-1.5'}`}>
             <Sparkline
               label="Download"
               values={downHistory}
@@ -265,7 +273,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
               bg={t.graphBg}
               borderColor={isKraft ? t.hrColor : undefined}
               dashed={isKraft}
-              height={20}
+              height={compact ? 16 : 20}
             />
             <Sparkline
               label="Upload"
@@ -274,7 +282,7 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
               bg={t.graphBg}
               borderColor={isKraft ? t.hrColor : undefined}
               dashed={isKraft}
-              height={20}
+              height={compact ? 16 : 20}
             />
           </div>
           <div className="flex justify-between">
@@ -351,22 +359,28 @@ export const SidebarHud: React.FC<SidebarHudProps> = ({
       {divider}
 
       {/* BITCOIN */}
-      <div className="text-center">
-        <div className="text-[11px] font-bold tracking-wider" style={{ color: t.color1 }}>
+      <div
+        className={`rounded-lg px-3 ${compact ? 'py-2 my-1' : 'py-2.5 my-1.5'} text-center border`}
+        style={{
+          backgroundColor: t.graphBg,
+          borderColor: t.hrColor,
+        }}
+      >
+        <div className="text-[11.5px] font-bold tracking-[1.5px]" style={{ color: t.color1 }}>
           {t.sections.btc}
         </div>
-        <div className="flex items-baseline justify-center gap-2 my-0.5">
+        <div className="flex items-baseline justify-center gap-2.5 my-0.5">
           <span
-            className="text-[22px] font-extrabold"
+            className={`${compact ? 'text-[27px]' : 'text-[30px]'} leading-none font-extrabold tracking-tight`}
             style={{
               color: t.color2,
-              textShadow: isKraft ? '0 0 8px rgba(217, 154, 43, 0.35)' : undefined,
+              textShadow: isKraft ? '0 0 10px rgba(217, 154, 43, 0.4)' : undefined,
             }}
           >
             {btc.formatted}
           </span>
           {btc.change24h !== null && (
-            <span className="text-[11px] font-bold" style={{ color: btcChangeColor }}>
+            <span className="text-[12px] font-bold" style={{ color: btcChangeColor }}>
               {btc.change24h >= 0 ? '▲' : '▼'} {Math.abs(btc.change24h).toFixed(1)}%
             </span>
           )}

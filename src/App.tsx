@@ -304,11 +304,11 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen w-full transition-colors duration-300 flex flex-col justify-between p-4 sm:p-6"
+      className="min-h-screen w-full transition-colors duration-300 flex flex-col justify-between p-3 sm:p-4"
       style={{ background: bgStyle[wallpaper] }}
     >
       {/* Top Bar */}
-      <header className="max-w-[1800px] w-full mx-auto flex flex-wrap items-center justify-between gap-2.5 mb-4">
+      <header className="max-w-[1800px] w-full mx-auto flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <div className={`flex items-center gap-2.5 px-3.5 py-2 rounded-lg border text-xs ${pillSurface}`}>
           <span className="font-bold tracking-wider">CONKY HUD</span>
           <span className="opacity-40">|</span>
@@ -484,15 +484,15 @@ export const App: React.FC = () => {
                 <p className="text-xs opacity-75 mt-1">{currentTheme.subtitle}</p>
               </div>
 
-              <div className="text-center my-12 select-none">
-                <div className="text-[78px] font-extralight tracking-[8px] opacity-30">
+              <div className="text-center my-10 select-none">
+                <div className="text-[88px] xl:text-[98px] font-extralight leading-none tracking-[8px] opacity-45">
                   {now.toLocaleTimeString('pt-BR', {
                     hour: '2-digit',
                     minute: '2-digit',
                     hour12: false,
                   })}
                 </div>
-                <div className="text-xs tracking-[3px] opacity-40 uppercase">
+                <div className="text-lg sm:text-xl font-medium tracking-[3px] opacity-65 uppercase mt-2">
                   {now.toLocaleDateString('pt-BR', {
                     weekday: 'long',
                     day: '2-digit',
@@ -515,7 +515,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Right-aligned Conky HUD + theme-bar.py */}
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-col items-center gap-2.5">
               <SidebarHud
                 themeId={themeId}
                 telemetry={telemetry}
@@ -526,15 +526,19 @@ export const App: React.FC = () => {
                 now={now}
                 hudWidth={screenLayout.hudWidth}
                 fontScale={screenLayout.fontScale}
+                compact={screenLayout.compact}
               />
 
               {/* Mini-bar inspired by scripts/theme-bar.py */}
               <nav
                 aria-label="Theme switcher"
-                className="max-w-full rounded-[10px] p-1 grid grid-cols-3 gap-1 shadow-xl"
+                className="sticky bottom-2 z-20 max-w-full rounded-[10px] p-1.5 grid grid-cols-3 gap-1 shadow-2xl border backdrop-blur-md"
                 style={{
                   width: `${screenLayout.hudWidth}px`,
-                  backgroundColor: 'rgba(10, 12, 16, 0.84)',
+                  backgroundColor: isLightWallpaper
+                    ? 'rgba(24, 28, 36, 0.92)'
+                    : 'rgba(10, 12, 16, 0.94)',
+                  borderColor: currentTheme.panelBorder,
                 }}
               >
                 {THEME_ORDER.map((id, idx) => {
@@ -546,8 +550,8 @@ export const App: React.FC = () => {
                       onClick={() => handleSelectTheme(id)}
                       className="py-1.5 px-2 rounded-[7px] text-[11px] font-bold transition cursor-pointer"
                       style={{
-                        backgroundColor: active ? CONKY_THEMES[id].color1 : 'transparent',
-                        color: active ? '#06121a' : '#8b949e',
+                        backgroundColor: active ? CONKY_THEMES[id].color1 : 'rgba(255,255,255,0.04)',
+                        color: active ? '#06121a' : '#c9d1d9',
                       }}
                     >
                       {idx + 1}. {CONKY_THEMES[id].label.split(' ')[0]}
@@ -659,9 +663,11 @@ export const App: React.FC = () => {
       <ConkyExportModal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
+        mode={mode}
         themeId={themeId}
         iface={telemetry.net.iface}
         intervalMs={intervalMs}
+        city={activeCity}
         screenLayout={screenLayout}
       />
     </div>

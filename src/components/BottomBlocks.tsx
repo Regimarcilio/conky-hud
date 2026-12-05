@@ -73,8 +73,17 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
         — área livre para janelas e trabalho ({screenW}×{screenH} · dock inferior adaptativo) —
       </div>
 
-      <div className="text-center text-white/35 text-[64px] sm:text-[84px] font-extralight tracking-[6px] my-6 select-none">
-        {wallClock}
+      <div className="text-center my-5 select-none">
+        <div className="text-white/50 text-[72px] sm:text-[92px] font-extralight leading-none tracking-[6px]">
+          {wallClock}
+        </div>
+        <div className="text-white/65 text-lg sm:text-xl font-medium tracking-[3px] uppercase mt-2.5">
+          {now.toLocaleDateString('pt-BR', {
+            weekday: 'long',
+            day: '2-digit',
+            month: 'long',
+          })}
+        </div>
       </div>
 
       {/* 4 Bottom Blocks (bloco1..bloco4) */}
@@ -221,32 +230,40 @@ export const BottomBlocks: React.FC<BottomBlocksProps> = ({
               </span>{' '}
               <span className="text-[11px]">{weather.desc}</span>
             </span>
-            <span className="text-right">
-              <span className="text-[16px] font-bold text-[#A66A2C]">{btc.formatted}</span>
-              {btc.change24h !== null && (
-                <span
-                  className={`ml-1 text-[10px] font-bold ${
-                    btc.change24h >= 0 ? 'text-[#D99A2B]' : 'text-[#C75B39]'
-                  }`}
-                >
-                  {btc.change24h >= 0 ? '▲' : '▼'}
-                  {Math.abs(btc.change24h).toFixed(1)}%
-                </span>
-              )}
+            <span className="text-[10.5px] text-[#8C7B5D]">
+              máx {weather.maxC}° · mín {weather.minC}°
             </span>
           </div>
-          <div className="text-[11px] text-[#8C7B5D] mt-1">
-            HOJE máx {weather.maxC}° · mín {weather.minC}° ·{' '}
+          <div className="text-[10.5px] text-[#8C7B5D] mt-0.5">
+            umid {weather.humidity}% · vento {weather.windKmph} km/h ·{' '}
             {weather.forecast.map((f, i) => (
               <span key={`${f.dayLabel}-${i}`}>
                 {i > 0 ? ' · ' : ''}
-                {f.icon} {f.maxC}°/{f.minC}°
+                {f.dayLabel} {f.icon} {f.maxC}°/{f.minC}°
               </span>
             ))}
           </div>
-          <div className="text-[11px] text-[#8C7B5D] mt-0.5">
-            umid {weather.humidity}% · vento {weather.windKmph} km/h ·{' '}
-            {weather.forecast.map((f) => f.dayLabel).join('/')}
+          <div className="mt-2 rounded-md border border-[#3A2E1F] bg-[#241C10] px-2.5 py-1.5 flex items-center justify-between">
+            <div>
+              <div className="text-[9.5px] font-bold tracking-[1.5px] text-[#8C7B5D]">
+                BTC · USD
+              </div>
+              {btc.change24h !== null && (
+                <div
+                  className={`text-[10.5px] font-bold ${
+                    btc.change24h >= 0 ? 'text-[#D99A2B]' : 'text-[#C75B39]'
+                  }`}
+                >
+                  {btc.change24h >= 0 ? '▲' : '▼'} {Math.abs(btc.change24h).toFixed(1)}% (24h)
+                </div>
+              )}
+            </div>
+            <span
+              className="text-[24px] leading-none font-extrabold text-[#D99A2B]"
+              style={{ textShadow: '0 0 8px rgba(217, 154, 43, 0.35)' }}
+            >
+              {btc.formatted}
+            </span>
           </div>
         </div>
       </div>
